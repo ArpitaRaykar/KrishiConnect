@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: krishi
+      POSTGRES_PASSWORD: krishi
+      POSTGRES_DB: krishiconnect
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U krishi -d krishiconnect"]
+      interval: 3s
+      retries: 20
+    ports: ["5432:5432"]
+  web:
+    build: {context: ., dockerfile: backend/Dockerfile}
+    environment:
+      DATABASE_URL: postgresql+psycopg2://krishi:krishi@db:5432/krishiconnect
+      JWT_SECRET: change-this-secret-before-production
+      # ---- OTP sign-in (see .env.example) ----
+      DEV_SHOW_OTP: "1"                  # demo only: shows OTP codes on screen when no email/SMS service is set. Set to 0 in production.
+      EMAIL_CHECK_DNS: "1"               # reject email domains that cannot receive mail
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMS_PROVIDER: ${SMS_PROVIDER:-}    # fast2sms | twilio
+      FAST2SMS_API_KEY: ${FAST2SMS_API_KEY:-}
+      FAST2SMS_ROUTE: ${FAST2SMS_ROUTE:-}       # q (Quick SMS, default) | dlt | otp
+      FAST2SMS_SENDER_ID: ${FAST2SMS_SENDER_ID:-}
+      FAST2SMS_TEMPLATE_ID: ${FAST2SMS_TEMPLATE_ID:-}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM: ${TWILIO_FROM:-}
+      # ---- live mandi price dataset (data.gov.in / AGMARKNET) ----
+      DATA_GOV_API_KEY: ${DATA_GOV_API_KEY:-}   # or paste it in Admin -> Dataset & API
+      GOOGLE_TRANSLATE_API_KEY: ${GOOGLE_TRANSLATE_API_KEY:-}   # optional, for the language switcher
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}       # Krishi Mitra AI: community answers + voice assistant
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      DATA_GOV_STATE: ${DATA_GOV_STATE:-}
+      DATASET_SYNC_HOURS: "6"
+      # PUBLIC_URL: https://your-domain.com  # used inside QR codes; defaults to the address the request came from
+    depends_on: {db: {condition: service_healthy}}
+    volumes: [uploads:/srv/backend/uploads]
+    ports: ["8000:8000"]
+volumes: {pgdata: {}, uploads: {}}
